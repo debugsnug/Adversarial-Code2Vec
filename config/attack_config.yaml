@@ -1,0 +1,35 @@
+seed: 42
+
+dataset:
+  num_samples: 400
+  max_contexts: 96
+  max_path_len: 8
+  batch_size: 32
+
+model:
+  embedding_dim: 64
+  num_classes: 2
+
+training:
+  epochs: 12
+  lr: 0.002
+  weight_decay: 0.0001
+
+attacks:
+  epsilons: [0.01, 0.05, 0.1, 0.2, 0.5]
+  pgd_steps: 10
+  pgd_alpha: 0.03
+  cw_c: 1.0
+  cw_steps: 40
+  semantic_max_renames: 3
+  semantic_max_injections: 2
+
+defenses:
+  at_epsilon: 0.15
+  at_steps: 5
+  at_alpha: 0.04
+  trades_beta: 2.0
+  attn_max_weight: 0.12
+  certified_keep_prob: 0.5
+  certified_alpha: 0.05
+  certified_num_samples: 60

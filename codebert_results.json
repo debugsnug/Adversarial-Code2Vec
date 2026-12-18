@@ -1,0 +1,26 @@
+{
+  "CodeBERTa-Std": {
+    "clean_accuracy": 0.48623853211009177,
+    "f1": 0.15151515151515152,
+    "roc_auc": 0.5309764309764309,
+    "fgsm_asr": 1.0,
+    "pgd_asr": 1.0,
+    "semantic": {
+      "evaluated_clean_correct": 12,
+      "attack_success_rate": 0.0,
+      "syntax_validity_rate": 1.0
+    }
+  },
+  "CodeBERTa-PGD-AT": {
+    "clean_accuracy": 0.4954128440366973,
+    "f1": 0.6625766871165644,
+    "roc_auc": 0.5033670033670034,
+    "fgsm_asr": 0.0,
+    "pgd_asr": 0.0,
+    "semantic": {
+      "evaluated_clean_correct": 13,
+      "attack_success_rate": 0.0,
+      "syntax_validity_rate": 1.0
+    }
+  }
+}

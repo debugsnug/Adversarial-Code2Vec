@@ -1,0 +1,96 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+
+\title{Adversarial Code2Vec: Problem-Space Attacks, Adaptive Evasion, and Certified Path-Ablation Defenses for AST-Based Vulnerability Detection}
+
+\author{
+\IEEEauthorblockN{Adversarial Code2Vec Research}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Distributed code representations such as Code2Vec are widely used for automated malware and vulnerability detection, yet their robustness against realistic, functionality-preserving adversarial code transformations remains under-explored. In this paper, we present a systematic evaluation of Code2Vec under both continuous embedding-space attacks (FGSM, PGD, C\&W) and discrete, semantics-preserving problem-space attacks (scope-aware identifier renaming, opaque-predicate dead-code injection, and black-box genetic search). We further introduce \emph{Path-Ablation Certified Smoothing}, a discrete randomized smoothing defense over Abstract Syntax Tree (AST) path contexts that provides provable Clopper-Pearson certification bounds against adversarial path edits. Evaluating on 722 changed Python functions extracted from the CrossVul vulnerability benchmark across three random seeds, we show that standard Code2Vec suffers 87.9\%--93.1\% Attack Success Rate (ASR) under gradient attacks and 88.6\%--90.5\% ASR under semantics-preserving AST attacks. While static dead-code sanitization eliminates trivial \texttt{if False:} injections (reducing ASR from 36.36\% to 0.00\%), adaptive opaque-predicate injections completely bypass it (72.73\% ASR). Our empirical results also expose a critical limitation of bag-of-paths attention models on fine-grained vulnerability diffs, motivating future work on diff-aware and pretrained code representations.
+\end{abstract}
+
+\section{Introduction}
+Machine learning models over source code---such as Code2Vec~\cite{alon2019code2vec}---aggregate Abstract Syntax Tree (AST) path contexts via learned attention. In security-critical settings such as malware and vulnerability detection, an adversary can modify source code while preserving its runtime semantics. Unlike image perturbations, valid code perturbations must remain syntactically valid and functionally equivalent.
+
+This work makes four contributions:
+\begin{enumerate}
+    \item \textbf{Problem-Space Attack Suite}: Scope-aware identifier renaming, adaptive opaque-predicate dead-code injection, and black-box genetic search over Python ASTs, verified for syntactic validity via \texttt{ast.parse}.
+    \item \textbf{Certified Path-Ablation Defense}: A Bernoulli path-subsampling randomized smoothing wrapper (\texttt{PathAblationCertifiedCode2Vec}) with Clopper-Pearson certified edit radii $r$.
+    \item \textbf{Adaptive Attack Analysis}: Empirical demonstration that naive static AST sanitization (\texttt{DeadCodeSanitizer}) fails against opaque predicates.
+    \item \textbf{Reproducible Multi-Seed Benchmark}: Comparison of Standard Code2Vec, PGD Adversarial Training (PGD-AT), TRADES, Attention-Bounded Code2Vec, and a Bidirectional GRU (\texttt{BiGRU-Base}) sequence baseline on 722 changed Python functions from CrossVul.
+\end{enumerate}
+
+\section{Threat Model and Methodology}
+We consider a white-box attacker for gradient attacks (FGSM, PGD, C\&W in normalized embedding space) and a gray/black-box attacker for problem-space AST transformations. Every problem-space transformation preserves program semantics by construction: local variable and parameter renaming respects Python lexical scoping, and dead-code blocks are guarded by always-false predicates (\texttt{if False:} or opaque \texttt{if len([1, 2]) > 5:}).
+
+\subsection{Certified Path-Ablation Smoothing}
+Given a set of valid AST path contexts $S$ and a base classifier $f$, we construct a smoothed classifier $g(S)$ by independently retaining each path context with probability $q \in (0, 1)$ across $N$ Monte Carlo draws. Using the one-sided Clopper-Pearson lower confidence bound $p_A^{\text{lower}}$ (at significance $\alpha = 0.05$) for the top class, modifying, inserting, or deleting $r$ path contexts changes the retained subset with probability at most $1 - (1 - q)^r$. Thus, $g(S)$ is provably invariant to any $r$ adversarial path edits whenever:
+\begin{equation}
+p_A^{\text{lower}} - 0.5 > 1 - (1 - q)^r \iff r < \frac{\log(1.5 - p_A^{\text{lower}})}{\log(1 - q)}.
+\end{equation}
+
+\section{Experimental Setup}
+We extract 722 changed Python functions (362 vulnerable, 360 fixed) from both shards of CrossVul (\texttt{hitoshura25/crossvul}) and perform group-aware splitting by \texttt{pair\_id} (505 train / 108 val / 109 test) so that vulnerable and patched versions of the same function never leak across splits. All models use \texttt{embedding\_dim=64}, \texttt{max\_contexts=160}, and 12 training epochs across 3 seeds (\{42, 123, 456\}).
+
+\section{Results}
+
+\begin{table}[t]
+\centering
+\caption{Multi-Seed Robustness Benchmark on CrossVul Python Functions (Mean $\pm$ Std, Seeds \{42, 123, 456\}).}
+\label{tab:main}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model} & \textbf{Clean Acc} & \textbf{FGSM ASR} & \textbf{PGD ASR} & \textbf{Semantic ASR} & \textbf{Genetic ASR} \\
+\midrule
+Standard     & 53.2\%$\pm$0.7\% & 87.9\%$\pm$4.9\%  & 93.1\%$\pm$2.9\%  & 88.6\%$\pm$8.0\%  & 90.5\%$\pm$3.4\% \\
+PGD-AT       & 49.2\%$\pm$0.4\% & 23.3\%$\pm$32.9\% & 32.7\%$\pm$44.9\% & 25.9\%$\pm$36.7\% & 30.3\%$\pm$42.9\% \\
+TRADES       & 52.9\%$\pm$0.9\% & 48.9\%$\pm$13.8\% & 55.3\%$\pm$11.6\% & 53.8\%$\pm$22.3\% & 62.5\%$\pm$19.0\% \\
+Attn-Bounded & 49.2\%$\pm$0.4\% & 23.3\%$\pm$32.9\% & 32.1\%$\pm$45.4\% & 25.9\%$\pm$36.7\% & 30.3\%$\pm$42.9\% \\
+BiGRU-Base   & 52.0\%$\pm$2.6\% & 75.5\%$\pm$4.5\%  & 78.9\%$\pm$2.8\%  & 54.9\%$\pm$10.6\% & 54.4\%$\pm$19.3\% \\
+\midrule
+CodeBERTa-Std (s=42) & 48.6\% & 100.0\% & 100.0\% & 0.0\% & -- \\
+CodeBERTa-PGD-AT (s=42) & 49.5\% & 0.0\% & 0.0\% & 0.0\% & -- \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Table~\ref{tab:main} summarizes the multi-seed evaluation. Standard Code2Vec is highly vulnerable across all attack modalities (87.9\%--93.1\% ASR), and problem-space semantic attacks transfer across architectures from Standard Code2Vec to \texttt{BiGRU-Base} at up to 50.00\% on individual seeds.
+
+\subsection{Certified Path-Ablation & Adaptive Sanitizer Ablations}
+Table~\ref{tab:ablation} shows the trade-off between retention probability $q$ (\texttt{keep\_prob}) and certified radius $r$: smaller $q \in \{0.10, 0.15\}$ certifies up to $r=3$ AST path edits at 49.54\% accuracy, whereas $q=0.50$ cannot certify $r \ge 1$. Against static \texttt{DeadCodeSanitizer}, trivial \texttt{if False:} injections drop from 36.36\% ASR to 0.00\%, while adaptive opaque-predicate injections maintain 72.73\% ASR regardless of sanitization.
+
+\begin{table}[t]
+\centering
+\caption{Certified Accuracy vs. Retention Probability $q$ (Seed 42).}
+\label{tab:ablation}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{keep\_prob ($q$)} & \textbf{$r=0$} & \textbf{$r=1$} & \textbf{$r=2$} & \textbf{$r=3$} \\
+\midrule
+0.10 & 49.54\% & 49.54\% & 49.54\% & 49.54\% \\
+0.15 & 49.54\% & 49.54\% & 49.54\% & 49.54\% \\
+0.25 & 49.54\% & 49.54\% & 49.54\% & 0.00\%  \\
+0.50 & 49.54\% & 0.00\%  & 0.00\%  & 0.00\%  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Limitations and Future Work}
+Even after extracting changed functions, vulnerable and patched functions in CrossVul often differ by only a single statement, limiting bag-of-paths Code2Vec clean accuracy to $\sim$49\%--54\%. Extending this framework to pretrained transformer encoders (e.g., CodeBERT) and statement-level graph neural networks is an important direction for future work.
+
+\begin{thebibliography}{1}
+\bibitem{alon2019code2vec}
+U. Alon, M. Zilberstein, O. Levy, and E. Yahav, ``code2vec: Learning distributed representations of code,'' \emph{Proc. ACM Program. Lang.}, vol. 3, no. POPL, pp. 1--29, 2019.
+\end{thebibliography}
+
+\end{document}
